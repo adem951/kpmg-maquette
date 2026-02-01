@@ -6,8 +6,8 @@
 }
 
 .app-header {
-  background: white;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: #00338D;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   position: sticky;
   top: 0;
   z-index: 100;
@@ -25,33 +25,13 @@
 .logo {
   display: flex;
   align-items: center;
-  gap: 15px;
 }
 
-.logo-icon {
-  font-size: 40px;
-  background: linear-gradient(135deg, #0055b8 0%, #00338d 100%);
-  width: 60px;
-  height: 60px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 12px;
-  filter: grayscale(0);
-}
-
-.logo-text h1 {
-  color: #00338d;
-  font-size: 28px;
+.logo h1 {
+  color: white;
+  font-size: 32px;
   margin: 0;
   font-weight: bold;
-  letter-spacing: 2px;
-}
-
-.logo-text span {
-  color: #666;
-  font-size: 12px;
-  text-transform: uppercase;
   letter-spacing: 1px;
 }
 
@@ -122,7 +102,33 @@
   color: #666;
   font-size: 14px;
   line-height: 1.6;
+  margin-bottom: 15px;
 }
+
+.history-toggle-btn {
+  background: linear-gradient(135deg, #0055b8 0%, #00338d 100%);
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 85, 184, 0.3);
+  width: 100%;
+  margin-top: 10px;
+}
+
+.history-toggle-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 8px rgba(0, 85, 184, 0.4);
+}
+
+.history-toggle-btn.active {
+  background: linear-gradient(135deg, #666 0%, #444 100%);
+}
+
 
 .right-panel {
   min-height: 600px;

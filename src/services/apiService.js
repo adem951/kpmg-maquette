@@ -66,7 +66,7 @@ export const searchData = async (query, maxResults = 10) => {
 /**
  * Analyse l'entrée utilisateur depuis la ChatBox avec le LLM
  */
-export const analyzeChatInput = async (message) => {
+export const analyzeChatInput = async (message, sessionId = null) => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/chat`, {
       method: 'POST',
@@ -75,6 +75,7 @@ export const analyzeChatInput = async (message) => {
       },
       body: JSON.stringify({
         message,
+        session_id: sessionId,
       }),
     });
 

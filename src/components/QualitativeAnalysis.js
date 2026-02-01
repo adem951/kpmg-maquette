@@ -20,7 +20,7 @@ const QualitativeAnalysis = ({ analysisData = null, sources = [] }) => {
     return (
       <div className="qualitative-analysis">
         <div className="empty-state">
-          <h2>📊 Données Qualitatives</h2>
+          <h2>Données Qualitatives</h2>
           <p>Utilisez la chatbox pour obtenir une analyse de marché personnalisée.</p>
           <div className="suggestions">
             <p><strong>Exemples de requêtes :</strong></p>
@@ -38,7 +38,7 @@ const QualitativeAnalysis = ({ analysisData = null, sources = [] }) => {
   return (
     <div className="qualitative-analysis">
       <div className="analysis-header">
-        <h2>📊 Analyse Qualitative</h2>
+        <h2>Analyse Qualitative</h2>
         <div className="timestamp">
           Générée le {new Date().toLocaleDateString('fr-FR')} à {new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
         </div>
@@ -55,7 +55,7 @@ const QualitativeAnalysis = ({ analysisData = null, sources = [] }) => {
       {/* Sources utilisées */}
       {sources && sources.length > 0 && (
         <div className="sources-section">
-          <h3>📚 Sources utilisées</h3>
+          <h3>Sources utilisées</h3>
           <ul className="sources-list">
             {sources.map((source, index) => (
               <li key={index}>

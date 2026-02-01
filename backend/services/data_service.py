@@ -11,9 +11,16 @@ from typing import List, Dict, Optional
 import pandas as pd
 from bs4 import BeautifulSoup
 from urllib.parse import urljoin, urlparse
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
+
+# Import optionnel de sentence_transformers
+try:
+    from sentence_transformers import SentenceTransformer
+    from sklearn.metrics.pairwise import cosine_similarity
+    SENTENCE_TRANSFORMERS_AVAILABLE = True
+except ImportError:
+    print("⚠️ sentence_transformers non disponible - Recherche sémantique désactivée")
+    SENTENCE_TRANSFORMERS_AVAILABLE = False
 
 
 class DataService:
@@ -32,6 +39,10 @@ class DataService:
     
     def _load_embedding_model(self):
         """Charge le modèle d'embeddings de manière lazy (à la demande) avec timeout augmenté"""
+        if not SENTENCE_TRANSFORMERS_AVAILABLE:
+            print("⚠️ sentence_transformers non disponible - Recherche sémantique ignorée")
+            return
+            
         if self.embedding_model is not None:
             return  # Déjà chargé
         

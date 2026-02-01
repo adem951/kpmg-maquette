@@ -19,6 +19,7 @@ from services.tavily_service import TavilyService
 from services.llm_service import LLMService
 from services.data_service import DataService
 from services.chart_service import ChartService
+from services.conversation_service import ConversationService
 
 # Initialisation de l'application
 app = FastAPI(
@@ -55,6 +56,7 @@ openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
 data_service = DataService(openai_client=openai_client)
 chart_service = ChartService(api_key=openai_api_key)
 llm_service = LLMService(api_key=openai_api_key, tavily_service=tavily_service, data_service=data_service)
+conversation_service = ConversationService()
 
 # Modèles Pydantic
 class SearchRequest(BaseModel):
@@ -68,6 +70,7 @@ class AnalysisRequest(BaseModel):
 
 class ChatRequest(BaseModel):
     message: str
+    session_id: Optional[str] = None
 
 class SearchResult(BaseModel):
     title: str
@@ -175,15 +178,30 @@ async def analyze_chat_input(request: ChatRequest):
                 continue
         
         print(f"✅ Total: {len(all_charts)} graphiques générés")
+        response_data = {
+            "response": qualitative_result.get("response", ""),
+            "sources": qualitative_result.get("sources", []),
+            "datasets": datasets,
+            "charts": all_charts
+        }
+        
+        # Sauvegarder la conversation dans l'historique
+        if request.session_id:
+            try:
+                await conversation_service.save_conversation(
+                    session_id=request.session_id,
+                    user_message=request.message,
+                    bot_response=response_data["response"],
+                    sources=response_data["sources"],
+                    datasets=datasets,
+                    charts=all_charts
+                )
+            except Exception as e:
+                print(f"⚠️ Erreur sauvegarde conversation: {e}")
         
         return {
             "success": True,
-            "response": {
-                "response": qualitative_result.get("response", ""),
-                "sources": qualitative_result.get("sources", []),
-                "datasets": datasets,
-                "charts": all_charts
-            },
+            "response": response_data,
             "generated_at": datetime.now().isoformat()
         }
     
@@ -305,6 +323,85 @@ async def generate_analysis(request: AnalysisRequest):
             }
         }
     
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/conversations/history")
+async def get_conversation_history(session_id: Optional[str] = None, limit: int = 20):
+    """
+    Récupère l'historique des conversations
+    """
+    try:
+        history = await conversation_service.get_conversation_history(
+            session_id=session_id,
+            limit=limit
+        )
+        return {
+            "success": True,
+            "conversations": history,
+            "count": len(history)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/conversations/recent")
+async def get_recent_conversations(limit: int = 10):
+    """
+    Récupère les conversations les plus récentes
+    """
+    try:
+        conversations = await conversation_service.get_recent_conversations(limit=limit)
+        return {
+            "success": True,
+            "conversations": conversations,
+            "count": len(conversations)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/conversations/search")
+async def search_conversations(q: str, limit: int = 20):
+    """
+    Recherche dans l'historique des conversations
+    """
+    try:
+        results = await conversation_service.search_conversations(
+            search_query=q,
+            limit=limit
+        )
+        return {
+            "success": True,
+            "conversations": results,
+            "count": len(results)
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.delete("/api/conversations/{conversation_id}")
+async def delete_conversation(conversation_id: str):
+    """
+    Supprime une conversation
+    """
+    try:
+        success = await conversation_service.delete_conversation(conversation_id)
+        return {
+            "success": success,
+            "message": "Conversation supprimée" if success else "Conversation introuvable"
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/conversations/stats")
+async def get_conversation_stats(session_id: Optional[str] = None):
+    """
+    Récupère les statistiques sur les conversations
+    """
+    try:
+        stats = await conversation_service.get_statistics(session_id=session_id)
+        return {
+            "success": True,
+            "statistics": stats
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

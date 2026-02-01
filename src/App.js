@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import ChatBox from './components/ChatBox';
 import QualitativeAnalysis from './components/QualitativeAnalysis';
 import QuantitativeAnalysis from './components/QuantitativeAnalysis';
+import ConversationHistory from './components/ConversationHistory';
 import './App.css';
 
 function App() {
@@ -12,6 +13,7 @@ function App() {
   const [searchedDatasets, setSearchedDatasets] = useState([]);
   const [charts, setCharts] = useState([]); // Stocker les graphiques
   const [activeTab, setActiveTab] = useState('qualitative'); // 'qualitative' ou 'quantitative'
+  const [showHistory, setShowHistory] = useState(false); // Afficher l'historique
 
   const handleAnalysisRequest = (query, response) => {
     setIsLoading(true);
@@ -55,22 +57,30 @@ function App() {
     setShowResults(true);
   };
 
+  const handleSelectConversation = (conversation) => {
+    // Restaurer une conversation de l'historique
+    const analysisData = {
+      llmResponse: conversation.bot_response,
+      sources: conversation.sources || [],
+      datasets: conversation.datasets || [],
+      charts: conversation.charts || [],
+      query: conversation.user_message
+    };
+    
+    setCurrentAnalysis(analysisData);
+    setCharts(conversation.charts || []);
+    setShowResults(true);
+    setShowHistory(false);
+    setActiveTab('qualitative');
+  };
+
   return (
     <div className="App">
       <header className="app-header">
         <div className="header-content">
           <div className="logo">
-            <div className="logo-icon">📊</div>
-            <div className="logo-text">
-              <h1>KPMG</h1>
-              <span>Market Analysis Platform</span>
-            </div>
+            <h1>Market Automator</h1>
           </div>
-          <nav className="nav-menu">
-            <button className="nav-item active">Dashboard</button>
-            <button className="nav-item">Mes Analyses</button>
-            <button className="nav-item">Rapports</button>
-          </nav>
         </div>
       </header>
 
@@ -80,11 +90,22 @@ function App() {
             <div className="welcome-section">
               <h2>Bienvenue sur votre plateforme d'analyse de marché</h2>
               <p>Utilisez l'assistant IA pour obtenir des analyses détaillées en quelques secondes</p>
+              <button 
+                className={`history-toggle-btn ${showHistory ? 'active' : ''}`}
+                onClick={() => setShowHistory(!showHistory)}
+              >
+                {showHistory ? 'Retour au Chat' : 'Historique'}
+              </button>
             </div>
-            <ChatBox 
-              onSendMessage={handleAnalysisRequest} 
-              onDatasetsFound={handleDatasetsFound}
-            />
+            
+            {showHistory ? (
+              <ConversationHistory onSelectConversation={handleSelectConversation} />
+            ) : (
+              <ChatBox 
+                onSendMessage={handleAnalysisRequest} 
+                onDatasetsFound={handleDatasetsFound}
+              />
+            )}
           </div>
 
           <div className="right-panel">
@@ -96,14 +117,14 @@ function App() {
               </div>
             ) : error ? (
               <div className="error-content">
-                <div className="error-icon">⚠️</div>
+                <div className="error-icon">!</div>
                 <h3>Erreur</h3>
                 <p>{error}</p>
                 <button onClick={() => setError(null)}>Réessayer</button>
               </div>
             ) : !showResults ? (
               <div className="placeholder-content">
-                <div className="placeholder-icon">🔍</div>
+                <div className="placeholder-icon"></div>
                 <h3>Aucune analyse en cours</h3>
                 <p>Posez une question à l'assistant IA pour démarrer une analyse de marché</p>
                 <div className="example-queries">
@@ -125,13 +146,13 @@ function App() {
                         className={`tab-btn ${activeTab === 'qualitative' ? 'active' : ''}`}
                         onClick={() => setActiveTab('qualitative')}
                       >
-                        📝 Analyse Qualitative
+                        Analyse Qualitative
                       </button>
                       <button 
                         className={`tab-btn ${activeTab === 'quantitative' ? 'active' : ''}`}
                         onClick={() => setActiveTab('quantitative')}
                       >
-                        📊 Analyse Quantitative ({currentAnalysis.datasets?.length || 0})
+                        Analyse Quantitative ({currentAnalysis.datasets?.length || 0})
                       </button>
                     </div>
 

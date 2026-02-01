@@ -3,6 +3,16 @@ import './ChatBox.css';
 import { analyzeChatInput } from '../services/apiService';
 import { searchDatasets } from '../services/datasetService';
 
+// Générer ou récupérer un ID de session unique pour cet utilisateur
+const getSessionId = () => {
+  let sessionId = localStorage.getItem('kpmg_session_id');
+  if (!sessionId) {
+    sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    localStorage.setItem('kpmg_session_id', sessionId);
+  }
+  return sessionId;
+};
+
 const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
   const [messages, setMessages] = useState([
     {
@@ -14,6 +24,7 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
   ]);
   const [inputValue, setInputValue] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [sessionId] = useState(getSessionId());
   const messagesEndRef = useRef(null);
 
   const scrollToBottom = () => {
@@ -45,14 +56,14 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
       // Message de traitement
       const processingMessage = {
         id: messages.length + 2,
-        text: "🔍 Analyse en cours avec l'IA...",
+        text: "Analyse en cours avec l'IA...",
         sender: 'bot',
         timestamp: new Date()
       };
       setMessages(prev => [...prev, processingMessage]);
 
-      // Appel à l'API pour analyser l'entrée utilisateur
-      const apiResponse = await analyzeChatInput(query);
+      // Appeler l'API avec session_id
+      const apiResponse = await analyzeChatInput(query, sessionId);
       
       console.log('📊 Réponse API complète:', apiResponse);
       console.log('📊 Datasets reçus:', apiResponse?.datasets);
@@ -73,7 +84,7 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
       if (isIntentionRefused) {
         completionMessage = {
           id: messages.length + 3,
-          text: `⚠️ Votre demande ne correspond pas à une analyse de marché. Veuillez reformuler en précisant le marché ou secteur à analyser. Consultez les suggestions dans la section "Données Qualitatives".`,
+          text: `Votre demande ne correspond pas à une analyse de marché. Veuillez reformuler en précisant le marché ou secteur à analyser. Consultez les suggestions dans la section "Données Qualitatives".`,
           sender: 'bot',
           timestamp: new Date()
         };
@@ -88,7 +99,7 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
         
         completionMessage = {
           id: messages.length + 3,
-          text: `✅ Votre analyse est prête !${detailsText ? ` (${detailsText})` : ''} Consultez les résultats ci-dessous.`,
+          text: `Votre analyse est prête !${detailsText ? ` (${detailsText})` : ''} Consultez les résultats ci-dessous.`,
           sender: 'bot',
           timestamp: new Date()
         };
@@ -101,7 +112,7 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
       // Message d'erreur
       const errorMessage = {
         id: messages.length + 3,
-        text: "❌ Une erreur est survenue lors de l'analyse. Veuillez réessayer.",
+        text: "Une erreur est survenue lors de l'analyse. Veuillez réessayer.",
         sender: 'bot',
         timestamp: new Date()
       };
