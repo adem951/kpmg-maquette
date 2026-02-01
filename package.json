@@ -4,11 +4,12 @@
   "private": true,
   "homepage": "https://adem951.github.io/kpmg-maquette",
   "dependencies": {
+    "chart.js": "^4.4.0",
     "react": "^18.2.0",
+    "react-chartjs-2": "^5.2.0",
     "react-dom": "^18.2.0",
     "react-scripts": "5.0.1",
-    "chart.js": "^4.4.0",
-    "react-chartjs-2": "^5.2.0"
+    "recharts": "^3.7.0"
   },
   "devDependencies": {
     "gh-pages": "^6.1.0"

@@ -3,8 +3,8 @@ import './ChatBox.css';
 import { analyzeChatInput } from '../services/apiService';
 import { searchDatasets } from '../services/datasetService';
 
-const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
-  const [messages, setMessages] = useState([
+const ChatBox = ({ conversationId, initialMessages, onSendMessage, onDatasetsFound, onMessagesUpdate }) => {
+  const [messages, setMessages] = useState(initialMessages.length > 0 ? initialMessages : [
     {
       id: 1,
       text: "Bonjour ! Je suis votre assistant d'analyse de marché KPMG. Comment puis-je vous aider aujourd'hui ?",
@@ -22,6 +22,29 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
 
   useEffect(() => {
     scrollToBottom();
+  }, [messages]);
+
+  // Mettre à jour les messages quand la conversation change
+  useEffect(() => {
+    if (initialMessages.length > 0) {
+      setMessages(initialMessages);
+    } else {
+      setMessages([
+        {
+          id: 1,
+          text: "Bonjour ! Je suis votre assistant d'analyse de marché KPMG. Comment puis-je vous aider aujourd'hui ?",
+          sender: 'bot',
+          timestamp: new Date()
+        }
+      ]);
+    }
+  }, [conversationId]);
+
+  // Notifier le parent des changements de messages
+  useEffect(() => {
+    if (onMessagesUpdate && messages.length > 1) {
+      onMessagesUpdate(messages);
+    }
   }, [messages]);
 
   const handleSend = async () => {
@@ -118,7 +141,8 @@ const ChatBox = ({ onSendMessage, onDatasetsFound }) => {
     }
   };
 
-  const formatTime = (date) => {
+  const formatTime = (timestamp) => {
+    const date = new Date(timestamp);
     return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   };
 

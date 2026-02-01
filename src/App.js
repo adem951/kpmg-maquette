@@ -1,16 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import ChatBox from './components/ChatBox';
 import QualitativeAnalysis from './components/QualitativeAnalysis';
 import QuantitativeAnalysis from './components/QuantitativeAnalysis';
+import HistoryPanel from './components/HistoryPanel';
 import './App.css';
 
 function App() {
+  const [conversations, setConversations] = useState([]);
+  const [currentConversationId, setCurrentConversationId] = useState(null);
   const [currentAnalysis, setCurrentAnalysis] = useState(null);
   const [showResults, setShowResults] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchedDatasets, setSearchedDatasets] = useState([]);
   const [activeTab, setActiveTab] = useState('qualitative'); // 'qualitative' ou 'quantitative'
+
+  // Charger les conversations depuis localStorage au démarrage
+  useEffect(() => {
+    const savedConversations = localStorage.getItem('kpmg_conversations');
+    if (savedConversations) {
+      const parsed = JSON.parse(savedConversations);
+      setConversations(parsed);
+      if (parsed.length > 0) {
+        setCurrentConversationId(parsed[0].id);
+      }
+    } else {
+      // Créer une première conversation
+      const newConv = {
+        id: Date.now(),
+        createdAt: Date.now(),
+        messages: []
+      };
+      setConversations([newConv]);
+      setCurrentConversationId(newConv.id);
+    }
+  }, []);
+
+  // Sauvegarder les conversations dans localStorage à chaque changement
+  useEffect(() => {
+    if (conversations.length > 0) {
+      localStorage.setItem('kpmg_conversations', JSON.stringify(conversations));
+    }
+  }, [conversations]);
+
+  const createNewConversation = () => {
+    const newConv = {
+      id: Date.now(),
+      createdAt: Date.now(),
+      messages: []
+    };
+    setConversations(prev => [newConv, ...prev]);
+    setCurrentConversationId(newConv.id);
+    setCurrentAnalysis(null);
+    setShowResults(false);
+    return newConv.id;
+  };
+
+  const selectConversation = (convId) => {
+    setCurrentConversationId(convId);
+    const conv = conversations.find(c => c.id === convId);
+    if (conv && conv.lastAnalysis) {
+      setCurrentAnalysis(conv.lastAnalysis);
+      setShowResults(true);
+    } else {
+      setCurrentAnalysis(null);
+      setShowResults(false);
+    }
+  };
+
+  const deleteConversation = (convId) => {
+    const filtered = conversations.filter(c => c.id !== convId);
+    setConversations(filtered);
+    if (convId === currentConversationId) {
+      if (filtered.length > 0) {
+        selectConversation(filtered[0].id);
+      } else {
+        createNewConversation();
+      }
+    }
+  };
+
+  const updateConversationMessages = (messages) => {
+    setConversations(prev => prev.map(conv => {
+      if (conv.id === currentConversationId) {
+        // Générer un titre à partir du premier message si pas encore défini
+        let title = conv.title;
+        if (!title && messages.length > 0) {
+          const firstUserMessage = messages.find(m => m.sender === 'user');
+          if (firstUserMessage) {
+            title = firstUserMessage.text.length > 50 
+              ? firstUserMessage.text.substring(0, 50) + '...' 
+              : firstUserMessage.text;
+          }
+        }
+        return { ...conv, messages, title, updatedAt: Date.now() };
+      }
+      return conv;
+    }));
+  };
+
+  const updateConversationAnalysis = (analysis) => {
+    setConversations(prev => prev.map(conv => 
+      conv.id === currentConversationId 
+        ? { ...conv, lastAnalysis: analysis, updatedAt: Date.now() }
+        : conv
+    ));
+  };
 
   const handleAnalysisRequest = (query, response) => {
     setIsLoading(true);
@@ -32,6 +127,7 @@ function App() {
       console.log('📊 App.js - Datasets:', analysisData.datasets);
       
       setCurrentAnalysis(analysisData);
+      updateConversationAnalysis(analysisData);
       setShowResults(true);
       setIsLoading(false);
     } else {
@@ -59,7 +155,7 @@ function App() {
             <div className="logo-icon">📊</div>
             <div className="logo-text">
               <h1>KPMG</h1>
-              <span>Market Analysis Platform</span>
+              <span>MARKET ANALYSIS PLATFORM</span>
             </div>
           </div>
           <nav className="nav-menu">
@@ -71,6 +167,14 @@ function App() {
       </header>
 
       <main className="app-main">
+        <HistoryPanel
+          conversations={conversations}
+          currentConversationId={currentConversationId}
+          onSelectConversation={selectConversation}
+          onNewConversation={createNewConversation}
+          onDeleteConversation={deleteConversation}
+        />
+        
         <div className="main-container">
           <div className="left-panel">
             <div className="welcome-section">
@@ -78,8 +182,12 @@ function App() {
               <p>Utilisez l'assistant IA pour obtenir des analyses détaillées en quelques secondes</p>
             </div>
             <ChatBox 
+              key={currentConversationId}
+              conversationId={currentConversationId}
+              initialMessages={conversations.find(c => c.id === currentConversationId)?.messages || []}
               onSendMessage={handleAnalysisRequest} 
               onDatasetsFound={handleDatasetsFound}
+              onMessagesUpdate={updateConversationMessages}
             />
           </div>
 

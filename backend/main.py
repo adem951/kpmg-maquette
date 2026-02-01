@@ -3,6 +3,15 @@ Backend FastAPI pour l'analyse de marché KPMG
 Gère les recherches Tavily, l'orchestration LLM et la préparation des données
 """
 
+# -*- coding: utf-8 -*-
+import sys
+import io
+
+# Force UTF-8 encoding for print statements on Windows
+if sys.platform == "win32":
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -42,14 +51,24 @@ openai_api_key = os.getenv("OPENAI_API_KEY")
 
 # Avertissement si les clés ne sont pas définies
 if not tavily_api_key:
-    print("⚠️ TAVILY_API_KEY non définie - Mode mock activé")
+    print("[WARNING] TAVILY_API_KEY non definie - Mode mock active")
 if not openai_api_key:
-    print("⚠️ OPENAI_API_KEY non définie - Mode mock activé")
+    print("[WARNING] OPENAI_API_KEY non definie - Mode mock active")
 
 # Initialiser les services (LLM reçoit tavily_service pour l'intégration)
-tavily_service = TavilyService(api_key=tavily_api_key)
-data_service = DataService()
-llm_service = LLMService(api_key=openai_api_key, tavily_service=tavily_service, data_service=data_service)
+try:
+    print("[INFO] Initialisation des services...")
+    tavily_service = TavilyService(api_key=tavily_api_key)
+    print("[OK] TavilyService initialise")
+    data_service = DataService()
+    print("[OK] DataService initialise")
+    llm_service = LLMService(api_key=openai_api_key, tavily_service=tavily_service, data_service=data_service)
+    print("[OK] LLMService initialise")
+except Exception as e:
+    print(f"[ERROR] Erreur lors de l'initialisation des services: {e}")
+    import traceback
+    traceback.print_exc()
+    raise
 
 # Modèles Pydantic
 class SearchRequest(BaseModel):
@@ -143,7 +162,7 @@ async def analyze_chat_input(request: ChatRequest):
     Analyse complète : qualitative (LLM) + quantitative (datasets)
     """
     try:
-        print(f"🔍 Analyse complète pour: {request.message}")
+        print(f"[INFO] Analyse complete pour: {request.message}")
         
         # Lancer les deux analyses en parallèle
         import asyncio
@@ -160,8 +179,8 @@ async def analyze_chat_input(request: ChatRequest):
             quantitative_task
         )
         
-        print(f"✅ Analyse qualitative: {len(qualitative_response.get('sources', []))} sources")
-        print(f"✅ Analyse quantitative: {len(datasets_found)} datasets")
+        print(f"[OK] Analyse qualitative: {len(qualitative_response.get('sources', []))} sources")
+        print(f"[OK] Analyse quantitative: {len(datasets_found)} datasets")
         
         # Retourner les deux analyses
         return {
@@ -175,7 +194,7 @@ async def analyze_chat_input(request: ChatRequest):
         }
     
     except Exception as e:
-        print(f"❌ Erreur analyse complète: {e}")
+        print(f"[ERROR] Erreur analyse complete: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/datasets/search")
@@ -184,12 +203,12 @@ async def search_datasets(request: ChatRequest):
     Recherche de datasets via les APIs officielles (INSEE, data.gouv.fr, etc.)
     """
     try:
-        print(f"🔍 Recherche de datasets pour: {request.message}")
+        print(f"[INFO] Recherche de datasets pour: {request.message}")
         
         # Rechercher via différentes APIs
         datasets_found = await data_service.search_all_apis(request.message)
         
-        print(f"✅ {len(datasets_found)} datasets trouvés")
+        print(f"[OK] {len(datasets_found)} datasets trouves")
         
         return {
             "success": True,
@@ -198,7 +217,7 @@ async def search_datasets(request: ChatRequest):
         }
     
     except Exception as e:
-        print(f"❌ Erreur recherche datasets: {e}")
+        print(f"[ERROR] Erreur recherche datasets: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/datasets/download")
@@ -211,7 +230,7 @@ async def download_dataset(request: dict):
         if not url:
             raise HTTPException(status_code=400, detail="URL manquante")
         
-        print(f"📥 Téléchargement: {url}")
+        print(f"[INFO] Telechargement: {url}")
         
         # Télécharger et parser
         parsed = await data_service.download_and_parse(url)
@@ -231,7 +250,7 @@ async def download_dataset(request: dict):
         }
     
     except Exception as e:
-        print(f"❌ Erreur téléchargement: {e}")
+        print(f"[ERROR] Erreur telechargement: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/analysis")
@@ -243,7 +262,7 @@ async def generate_analysis(request: AnalysisRequest):
         # Étape 1: Recherche web si demandée
         sources = []
         web_context = ""
-        
+
         if request.include_web_search:
             # Recherche générale pour le contexte
             general_results = await tavily_service.search(
@@ -251,20 +270,17 @@ async def generate_analysis(request: AnalysisRequest):
                 mode="general",
                 max_results=5
             )
-            
-            
-            
+
             sources = general_results
             web_context = tavily_service.format_context_for_llm(sources)
-        
+
         # Étape 2: Génération de l'analyse par le LLM
         analysis = await llm_service.generate_analysis(
             query=request.query,
             web_context=web_context,
             sources=sources
         )
-        
-        
+
         return {
             "success": True,
             "analysis": {
@@ -273,11 +289,12 @@ async def generate_analysis(request: AnalysisRequest):
                 "generated_at": datetime.now().isoformat()
             }
         }
-    
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+# Ensure the server runs correctly
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("BACKEND_PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run("main:app", host="127.0.0.1", port=port, reload=False)

@@ -461,6 +461,50 @@
   }
 }
 
+/* Charts Section */
+.charts-section {
+  margin-top: 20px;
+  padding: 20px;
+  background: white;
+  border-radius: 8px;
+  border: 1px solid #e8ecf1;
+}
+
+.charts-section h5 {
+  color: #00338d;
+  font-size: 1.1rem;
+  margin-bottom: 20px;
+  font-weight: 600;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+  gap: 20px;
+  margin-top: 15px;
+}
+
+.chart-card {
+  background: #f8f9fa;
+  padding: 15px;
+  border-radius: 8px;
+  border: 1px solid #e0e0e0;
+}
+
+.chart-card h6 {
+  color: #333;
+  font-size: 0.95rem;
+  margin-bottom: 15px;
+  font-weight: 600;
+  text-align: center;
+}
+
+@media (max-width: 1200px) {
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 768px) {
   .quantitative-analysis {
     padding: 20px;
@@ -472,5 +516,9 @@
   
   .quantitative-analysis h2 {
     font-size: 24px;
+  }
+  
+  .charts-grid {
+    grid-template-columns: 1fr;
   }
 }
