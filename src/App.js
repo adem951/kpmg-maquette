@@ -10,6 +10,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
   const [searchedDatasets, setSearchedDatasets] = useState([]);
+  const [charts, setCharts] = useState([]); // Stocker les graphiques
   const [activeTab, setActiveTab] = useState('qualitative'); // 'qualitative' ou 'quantitative'
 
   const handleAnalysisRequest = (query, response) => {
@@ -25,13 +26,16 @@ function App() {
         llmResponse: typeof response === 'object' && response.response ? response.response : response,
         sources: typeof response === 'object' && response.sources ? response.sources : [],
         datasets: typeof response === 'object' && response.datasets ? response.datasets : [],
+        charts: typeof response === 'object' && response.charts ? response.charts : [],
         query: query
       };
       
       console.log('📊 App.js - Données d\'analyse:', analysisData);
       console.log('📊 App.js - Datasets:', analysisData.datasets);
+      console.log('📈 App.js - Charts:', analysisData.charts);
       
       setCurrentAnalysis(analysisData);
+      setCharts(analysisData.charts || []);
       setShowResults(true);
       setIsLoading(false);
     } else {
@@ -143,6 +147,7 @@ function App() {
                       {activeTab === 'quantitative' && (
                         <QuantitativeAnalysis 
                           datasets={currentAnalysis.datasets || []}
+                          charts={currentAnalysis.charts || []}
                         />
                       )}
                     </div>
@@ -151,6 +156,7 @@ function App() {
                 {searchedDatasets.length > 0 && !currentAnalysis && (
                   <QuantitativeAnalysis 
                     datasets={searchedDatasets}
+                    charts={charts}
                   />
                 )}
               </div>
