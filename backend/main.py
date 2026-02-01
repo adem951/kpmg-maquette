@@ -18,6 +18,7 @@ load_dotenv()
 from services.tavily_service import TavilyService
 from services.llm_service import LLMService
 from services.data_service import DataService
+from services.chart_service import ChartService
 
 # Initialisation de l'application
 app = FastAPI(
@@ -47,8 +48,12 @@ if not openai_api_key:
     print("⚠️ OPENAI_API_KEY non définie - Mode mock activé")
 
 # Initialiser les services (LLM reçoit tavily_service pour l'intégration)
+from openai import OpenAI
+
 tavily_service = TavilyService(api_key=tavily_api_key)
-data_service = DataService()
+openai_client = OpenAI(api_key=openai_api_key) if openai_api_key else None
+data_service = DataService(openai_client=openai_client)
+chart_service = ChartService(api_key=openai_api_key)
 llm_service = LLMService(api_key=openai_api_key, tavily_service=tavily_service, data_service=data_service)
 
 # Modèles Pydantic
@@ -140,42 +145,49 @@ async def search_data(request: SearchRequest):
 @app.post("/api/chat")
 async def analyze_chat_input(request: ChatRequest):
     """
-    Analyse complète : qualitative (LLM) + quantitative (datasets)
+    Analyse complète : qualitative (LLM + Tavily) + quantitative (datasets + graphiques)
     """
     try:
-        print(f"🔍 Analyse complète pour: {request.message}")
-        
-        # Lancer les deux analyses en parallèle
         import asyncio
         
-        # Analyse qualitative (LLM + Tavily)
+        # Exécuter les analyses qualitative et quantitative en parallèle
         qualitative_task = llm_service.analyze_user_input(request.message)
-        
-        # Analyse quantitative (datasets via APIs)
         quantitative_task = data_service.search_all_apis(request.message)
         
-        # Attendre les deux résultats
-        qualitative_response, datasets_found = await asyncio.gather(
+        qualitative_result, datasets = await asyncio.gather(
             qualitative_task,
             quantitative_task
         )
         
-        print(f"✅ Analyse qualitative: {len(qualitative_response.get('sources', []))} sources")
-        print(f"✅ Analyse quantitative: {len(datasets_found)} datasets")
+        # Générer les graphiques pour chaque dataset
+        all_charts = []
+        for dataset in datasets:
+            try:
+                charts = chart_service.analyze_dataset_for_charts(dataset, request.message)
+                if charts:
+                    for chart in charts:
+                        chart["dataset_title"] = dataset.get("title", "")
+                        chart["dataset_url"] = dataset.get("url", "")
+                    all_charts.extend(charts)
+                    print(f"  📊 {len(charts)} graphiques pour {dataset.get('title', '')[:50]}")
+            except Exception as e:
+                print(f"  ⚠️ Erreur graphiques: {e}")
+                continue
         
-        # Retourner les deux analyses
+        print(f"✅ Total: {len(all_charts)} graphiques générés")
+        
         return {
             "success": True,
             "response": {
-                "response": qualitative_response.get("response", ""),
-                "sources": qualitative_response.get("sources", []),
-                "datasets": datasets_found  # Maintenant on retourne les datasets
+                "response": qualitative_result.get("response", ""),
+                "sources": qualitative_result.get("sources", []),
+                "datasets": datasets,
+                "charts": all_charts
             },
             "generated_at": datetime.now().isoformat()
         }
     
     except Exception as e:
-        print(f"❌ Erreur analyse complète: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/datasets/search")
@@ -191,9 +203,28 @@ async def search_datasets(request: ChatRequest):
         
         print(f"✅ {len(datasets_found)} datasets trouvés")
         
+        # Générer les graphiques pour chaque dataset
+        all_charts = []
+        for dataset in datasets_found:
+            try:
+                charts = chart_service.analyze_dataset_for_charts(dataset, request.message)
+                if charts:
+                    # Ajouter le dataset_id pour associer les graphiques au dataset
+                    for chart in charts:
+                        chart["dataset_title"] = dataset.get("title", "")
+                        chart["dataset_url"] = dataset.get("url", "")
+                    all_charts.extend(charts)
+                    print(f"  📊 {len(charts)} graphiques générés pour {dataset.get('title', 'dataset')[:50]}")
+            except Exception as e:
+                print(f"  ⚠️ Erreur graphiques pour dataset: {e}")
+                continue
+        
+        print(f"✅ Total: {len(all_charts)} graphiques générés")
+        
         return {
             "success": True,
             "datasets": datasets_found,
+            "charts": all_charts,
             "count": len(datasets_found)
         }
     
@@ -280,4 +311,4 @@ async def generate_analysis(request: AnalysisRequest):
 if __name__ == "__main__":
     import uvicorn
     port = int(os.getenv("BACKEND_PORT", 8000))
-    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=port, reload=False)

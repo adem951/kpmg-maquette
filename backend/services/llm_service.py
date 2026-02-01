@@ -34,7 +34,7 @@ class LLMService:
     def is_configured(self) -> bool:
         """Vérifie si le service est configuré"""
         configured = self.api_key is not None and self.api_key != "your_openai_api_key_here" and self.client is not None
-        print(f"🔑 LLM configuré: {configured} (api_key: {bool(self.api_key)}, client: {bool(self.client)})")
+        print(f"[LLM] Configure: {configured} (api_key: {bool(self.api_key)}, client: {bool(self.client)})")
         return configured
     
     async def detect_market_analysis_intent(self, user_input: str) -> Tuple[bool, str]:
